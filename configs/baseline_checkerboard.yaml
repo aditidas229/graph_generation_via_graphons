@@ -1,0 +1,12 @@
+experiment:
+  name: "phase1_checkerboard_baseline"
+  seed: 42
+
+graphon:
+  type: "checkerboard"
+  n_base: 5
+  grid_points: 100
+
+sampling:
+  n_nodes: 200
+  rho: 1.0 # sparsity multiplier
