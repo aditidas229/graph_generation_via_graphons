@@ -1,44 +1,64 @@
-import argparse
-import yaml
-import numpy as np
-from src.mapping import get_bins, map_graphon
-from src.sampling import sample_graph
-from src.visualization import plot_graphon_comparison
-
-def main():
-    parser = argparse.ArgumentParser(description="Run Graphon Sampling Comparison")
-    parser.add_argument("--config", type=str, default="configs/baseline_checkerboard.yaml")
-    args = parser.parse_args()
-
-    with open(args.config, "r") as f:
-        config = yaml.safe_load(f)
-
-    n_base = 50
-    n_nodes = config["sampling"]["n_nodes"]
-
-    # 1. Define smooth graphon W(x, y) = x * y
-    grid = np.linspace(0, 1, n_base)
-    A_smooth_base = np.outer(grid, grid)
-    bins_smooth = get_bins(n_base)
-
-    # 2. Sample unsorted graph
-    rng = np.random.default_rng(42)
-    U_unsorted = rng.uniform(0.0, 1.0, size=n_nodes)
-    A_unsorted = np.zeros((n_nodes, n_nodes), dtype=int)
-    
-    for i in range(n_nodes):
-        for j in range(i + 1, n_nodes):
-            p = map_graphon(U_unsorted[i], U_unsorted[j], A_smooth_base, bins_smooth)
-            if rng.random() < p:
-                A_unsorted[i, j] = A_unsorted[j, i] = 1
-
-    # 3. Sort by U and generate sparse sample via sample_graph()
-    sort_idx = np.argsort(U_unsorted)
-    A_sorted = A_unsorted[np.ix_(sort_idx, sort_idx)]
-    A_sparse, _ = sample_graph(n_nodes, A_smooth_base, bins_smooth, rho=0.15)
-
-    # 4. Save visualization output
-    plot_graphon_comparison(A_smooth_base, A_unsorted, A_sorted, A_sparse)
+import torch
+import os
+from src.generators import MLPGraphonGenerator, LowRankGraphonGenerator
+from src.training import train_graphon_model
+from src.homomorphism import calculate_density
+from src.data_loader import clean_retailrocket
+import matplotlib.pyplot as plt
+import networkx as nx
+from src.projector import hybrid_projector
 
 if __name__ == "__main__":
-    main()
+    benchmark_path = "outputs/ecommerce_benchmark.pt"
+    
+    # 1. Load the data (and build it from the CSV if it doesn't exist yet)
+    if not os.path.exists(benchmark_path):
+        print("Dataset not found. Building from RetailRocket CSV...")
+        # Make sure events.csv is in your root folder!
+        target_W = clean_retailrocket(csv_path="data/events.csv", subset_size=50)
+    else:
+        target_W = torch.load(benchmark_path)
+        
+    true_num_nodes = target_W.shape[0]
+    print(f"\nLoaded e-commerce benchmark with {true_num_nodes} nodes.")
+    
+    # 2. Define the bipartite rules (Heavily penalize triangles and single edges for sparsity)
+    experiment_penalties = {"K3": 1.0, "K2": 0.1}
+    
+    # 3. Pre-compute the ground-truth measurements from the dataset
+    target_densities = {}
+    for shape in experiment_penalties.keys():
+        target_densities[shape] = calculate_density(target_W, shape).item()
+        print(f"Target {shape} density to match: {target_densities[shape]:.6f}")
+    
+    # 4. Train the baselines against the real e-commerce data
+    model_a = LowRankGraphonGenerator(true_num_nodes, embedding_dim=4)
+    train_graphon_model(model_a, experiment_penalties, target_densities, epochs=300)
+    
+    model_b = MLPGraphonGenerator(true_num_nodes, embedding_dim=4, hidden_dim=16)
+    train_graphon_model(model_b, experiment_penalties, target_densities, epochs=300)
+
+    # 1. Detach the trained MLP blueprint
+    W_final = model_b().detach()
+    W_sym = (W_final + W_final.T) / 2.0 # Enforces symmetry ; e.g., for W[i, j] = 0.4501 and W[j, i] = 0.4499 - averages the two
+
+    # 2. Pure MLP Output (Blind coin flips)
+    raw_adjacency = torch.bernoulli(W_sym).numpy()
+    G_raw = nx.from_numpy_array(raw_adjacency)
+
+    # 3. Strictly Projected Output (Safeguard applied)
+    # We had 50 users and 50 items in our subset
+    projected_adjacency = hybrid_projector(W_sym, num_users=50).numpy()
+    G_projected = nx.from_numpy_array(projected_adjacency)
+
+    # 4. Visualize the comparison
+    fig, axes = plt.subplots(1, 2, figsize=(14, 7))
+
+    nx.draw(G_raw, ax=axes[0], node_size=30, node_color="red", alpha=0.6, edge_color="gray")
+    axes[0].set_title("Pure MLP (May contain accidental cycles/cliques)")
+
+    nx.draw(G_projected, ax=axes[1], node_size=30, node_color="green", alpha=0.6, edge_color="gray")
+    axes[1].set_title("Hybrid Projector (Strictly Bipartite & Acyclic)")
+
+    plt.savefig("outputs/projector_comparison.png")
+    print("Saved projector comparison to outputs/projector_comparison.png")

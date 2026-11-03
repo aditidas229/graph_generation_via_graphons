@@ -12,7 +12,8 @@ def sample_graph(n_nodes, A_base, bins, rho = 1.0):
     - rho: Sparsity multiplier, in [0, 1]; default = 1.0.
 
     Outputs:
-    - 
+    - A_new: Newly generated adjacency matrix.
+    - U: Sampled uniform coordinates.
     """
     rng = np.random.default_rng()
 
