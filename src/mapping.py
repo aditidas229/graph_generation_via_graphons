@@ -1,15 +1,7 @@
 import numpy as np
 
 def get_bins(n):
-    """
-    Divides a continuous unit square into n equal bins.
-
-    Inputs:
-    - Number of vertices in adjacency matrix.
-
-    Outputs:
-    - Indices of an evenly partitioned unit square.
-    """
+    """Divides a continuous unit square into n equal bins."""
     return np.linspace(0.0, 1.0, n + 1)
 
 def map_graphon(x, y, A, bins):
@@ -23,13 +15,15 @@ def map_graphon(x, y, A, bins):
     - bins: Indices from evenly partitioned unit square.
     
     Outputs:
-    - Node linkage status in A.
+    - Node linkage status in A (matrix).
     """
     n = A.shape[0]
 
+    # Map continuous values to discrete bin indices
     bin_x = np.digitize(x, bins) - 1
     bin_y = np.digitize(y, bins) - 1
 
+    # Clips to ensure indices stay within dim(A)
     bin_x = np.clip(bin_x, 0, n - 1)
     bin_y = np.clip(bin_y, 0, n - 1)
 

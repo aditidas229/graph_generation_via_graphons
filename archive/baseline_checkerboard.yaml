@@ -1,3 +1,5 @@
+# Encodes baseline checkerboard pattern for validation
+
 experiment:
   name: "phase1_checkerboard_baseline"
   seed: 42
