@@ -2,10 +2,10 @@ import torch
 import torch.nn as nn
 
 class LowRankGraphonGenerator(nn.Module):
-    def __init__(self, num_nodes, embedding_dim=4):
+    def __init__(self, num_nodes, embedding_dim=8):
         super().__init__()
         # Z: trainable matrix of latent features for each node
-        self.Z = nn.Parameter(torch.randn(num_nodes, embedding_dim)) # initialize with random numbers
+        self.Z = nn.Parameter(torch.randn(num_nodes, embedding_dim))
         
     def forward(self):
         # 1. Compute raw similarity scores (Z * Z^T)
@@ -28,9 +28,7 @@ class MLPGraphonGenerator(nn.Module):
             nn.SiLU(),
             nn.Linear(hidden_dim, 1),
         )
-        # Initialize final bias negative so W starts sparse (~0.07) rather than flat 0.50
-        nn.init.constant_(self.mlp[-1].bias, -2.5)
-        
+
     def forward(self):
         combined_features = self.Z.unsqueeze(1) * self.Z.unsqueeze(0)
         W = torch.sigmoid(self.mlp(combined_features)).squeeze(-1)

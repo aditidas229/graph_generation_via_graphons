@@ -163,12 +163,17 @@ def _eval_unbiased_fractions(gen_G, train_G, valid_flags):
     count_vun = 0
 
     for G, is_valid in zip(gen_G, valid_flags):
+        if not is_valid:
+            count_non_unique += 1
+            continue
+
         is_unique = True
         for prev in unique_graphs:
             if nx.faster_could_be_isomorphic(G, prev) and nx.is_isomorphic(G, prev):
                 count_non_unique += 1
                 is_unique = False
                 break
+            
         if is_unique:
             unique_graphs.append(G)
             is_novel = True

@@ -70,7 +70,7 @@ def hybrid_projector(W_prob, constraint_type="tree", num_users=None, shuffle_edg
             if rand_mat[i, j] < probs[i, j]:
                 candidate_edges.append((i, j))
 
-    # 2. Uniformly random order (Madeira et al. Algorithm 2, Line 4)
+    # 2. Uniformly random order
     if shuffle_edges:
         random.shuffle(candidate_edges)
 

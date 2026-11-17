@@ -13,7 +13,6 @@ from src.eval import evaluate_single_run, aggregate_runs
 from src.outputs import format_summary_table
 
 # 1. Dataset Configurations
-
 DATASET_CONFIGS = {
     "planar": {
         "train_path": "data/synthetic/planar/train.pt",
@@ -24,19 +23,18 @@ DATASET_CONFIGS = {
     "tree": {
         "train_path": "data/synthetic/tree/train.pt",
         "test_path": "data/synthetic/tree/test.pt",
-        "penalties": {"K2": 1.0, "K3": 2.0},
+        "penalties": {"K2": 1.0, "K3": 10.0},
         "target_zero_motifs": ["K3"],
     },
     "lobster": {
         "train_path": "data/synthetic/lobster/train.pt",
         "test_path": "data/synthetic/lobster/test.pt",
-        "penalties": {"K2": 1.0, "K3": 2.0},
+        "penalties": {"K2": 1.0, "K3": 10.0},
         "target_zero_motifs": ["K3"],
     },
 }
 
 # 2. Helper Functions
-
 def compute_empirical_targets(train_adjs, penalties, zero_motifs):
     """Computes average target subgraph densities across the training split."""
     targets = {}
@@ -79,10 +77,9 @@ def generate_batch(W_master, node_counts, dataset_type, use_projector, batch_siz
     return batch
 
 # 3. Main Experiment
-
 def run_synthetic_benchmark(epochs=300, num_runs=5, batchsize=100):
-    os.makedirs("outputs", exist_ok=True)
-    all_outputs = {}
+    os.makedirs("results", exist_ok=True)
+    all_results = {}
 
     for dataset_name, cfg in DATASET_CONFIGS.items():
         print(f"\n>>> Loading {dataset_name} splits...")
@@ -98,11 +95,11 @@ def run_synthetic_benchmark(epochs=300, num_runs=5, batchsize=100):
         print(f"Empirical targets: {target_densities}")
 
         # 1. Train both continuous graphon generators
-        lr_model = LowRankGraphonGenerator(num_nodes=max_n, embedding_dim=8)
-        mlp_model = MLPGraphonGenerator(num_nodes=max_n, hidden_dim=64)
+        lr_model = LowRankGraphonGenerator(num_nodes=max_n, embedding_dim=16)
+        mlp_model = MLPGraphonGenerator(num_nodes=max_n, embedding_dim=64, hidden_dim=64)
 
         lr_model = train_graphon_model(lr_model, cfg["penalties"], target_densities, epochs=epochs, lr=0.02)
-        mlp_model = train_graphon_model(mlp_model, cfg["penalties"], target_densities, epochs=epochs, lr=0.005)
+        mlp_model = train_graphon_model(mlp_model, cfg["penalties"], target_densities, epochs=epochs, lr=0.0001)
 
         with torch.no_grad():
             W_lr = lr_model()
@@ -110,9 +107,9 @@ def run_synthetic_benchmark(epochs=300, num_runs=5, batchsize=100):
 
         # 2. Evaluate variants across 5 independent sampling runs
         variants = [
-            # ("LowRank + Raw", W_lr, False),
+            ("LowRank + Raw", W_lr, False),
             ("LowRank + Proj", W_lr, True),
-            # ("MLP + Raw", W_mlp, False),
+            ("MLP + Raw", W_mlp, False),
             ("MLP + Proj", W_mlp, True),
         ]
 
@@ -132,12 +129,12 @@ def run_synthetic_benchmark(epochs=300, num_runs=5, batchsize=100):
 
         table_str = format_summary_table(dataset_name, dataset_summary, runs=num_runs, batch_size=batchsize)
         print(table_str)
-        all_outputs[dataset_name] = dataset_summary
+        all_results[dataset_name] = dataset_summary
 
-    with open("outputs/synthetic_results.json", "w") as f:
-        json.dump(all_outputs, f, indent=2)
-    print("\nSaved full results to outputs/synthetic_results.json")
+    with open("results/synthetic_results.json", "w") as f:
+        json.dump(all_results, f, indent=2)
+    print("\nSaved full results to results/synthetic_results.json")
 
 
 if __name__ == "__main__":
-    run_synthetic_benchmark()
+    run_synthetic_benchmark(num_runs=1, batchsize=20)

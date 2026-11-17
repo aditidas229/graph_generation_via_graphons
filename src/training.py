@@ -1,7 +1,7 @@
 import torch.optim as optim
 from src.loss import loss_fn
 
-def train_graphon_model(model, penalties, target_densities, epochs=300, lr=0.01):
+def train_graphon_model(model, penalties, target_densities, epochs=300, lr=0.05):
     """Trains model according to the given penalties and target densities."""
     optimizer = optim.Adam(model.parameters(), lr=lr)
     print(f"\nStarting optimization for {model.__class__.__name__}...")
@@ -14,6 +14,6 @@ def train_graphon_model(model, penalties, target_densities, epochs=300, lr=0.01)
         optimizer.step()
 
         if epoch % 50 == 0 or epoch == epochs - 1:
-            print(f"Epoch {epoch:3d} | Penalty (Loss): {loss.item():.6f}")
+            print(f"Epoch {epoch:3d} | Loss: {loss.item():.6f}")
 
     return model
