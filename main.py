@@ -1,4 +1,5 @@
 import os
+import time
 import json
 import random
 import torch
@@ -121,8 +122,13 @@ def run_synthetic_benchmark(epochs=300, num_runs=5, batchsize=100):
                 torch.manual_seed(100 + run_idx)
                 random.seed(100 + run_idx)
 
+                t0 = time.time()
                 gen_batch = generate_batch(W_master, node_counts, dataset_name, use_projector=use_proj, batch_size=batchsize)
+                t1 = time.time()
                 metrics = evaluate_single_run(gen_batch, train_adjs, test_adjs, dataset_type=dataset_name)
+                t2 = time.time()
+
+                print(f"  Run {run_idx + 1}/{num_runs} | gen: {t1 - t0:.1f}s | eval: {t2 - t1:.1f}s", flush=True)
                 run_metrics.append(metrics)
 
             dataset_summary[variant_name] = aggregate_runs(run_metrics)
@@ -137,4 +143,4 @@ def run_synthetic_benchmark(epochs=300, num_runs=5, batchsize=100):
 
 
 if __name__ == "__main__":
-    run_synthetic_benchmark(num_runs=1, batchsize=20)
+    run_synthetic_benchmark()
