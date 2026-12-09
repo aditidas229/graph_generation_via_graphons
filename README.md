@@ -2,6 +2,8 @@
 
 Continuous graphon baselines (**Low-Rank** and **MLP** generators) trained directly on differentiable homomorphism density losses ($K_2, K_3, C_4$) and paired with the discrete structural projector from [ConStruct (Madeira et al., 2024)](https://arxiv.org/abs/2406.03940). Evaluated on the **Planar**, **Tree**, and **Lobster** synthetic benchmarks using the SPECTRE evaluation suite.
 
+Please refer to [final_report.pdf](final_report.pdf) for the project report, and [notebooks/exploratory.ipynb](notebooks/exploratory.ipynb) for a step-by-step walkthrough of the methodology.
+
 ## Repository Structure
 
 ```text
